@@ -51,6 +51,9 @@ const helperFormState = {};
 /** @type {number | null} */
 let copyToastTimer = null;
 
+/** @type {number} */
+let generateRequestId = 0;
+
 /**
  * Собирает значения по умолчанию для полей хелпера.
  * @param {import("./helpers/types.js").HelperDefinition} helper
@@ -392,12 +395,17 @@ function renderNav() {
  * @returns {void}
  */
 function selectHelper(helperId) {
-  if (!getHelperById(helperId) || helperId === activeHelperId) {
+  const helper = getHelperById(helperId);
+
+  if (!helper || helper.id === activeHelperId) {
     return;
   }
 
-  activeHelperId = helperId;
-  window.location.hash = helperId;
+  generateRequestId += 1;
+  generateButton.disabled = false;
+  generateButton.textContent = "Сгенерировать";
+  activeHelperId = helper.id;
+  window.location.hash = helper.id;
   renderWorkspace();
 }
 
@@ -764,7 +772,12 @@ function renderResults(helper, result) {
 
   resultsElement.innerHTML = "";
 
-  helper.resultFields.forEach((field) => {
+  const knownKeys = new Set(helper.resultFields.map((field) => field.key));
+  const extraFields = Object.keys(result)
+    .filter((key) => !knownKeys.has(key) && result[key])
+    .map((key) => ({ key, label: key }));
+
+  [...helper.resultFields, ...extraFields].forEach((field) => {
     const value = result[field.key] ?? "";
 
     if (!value) {
@@ -789,6 +802,15 @@ function renderResults(helper, result) {
     const valueWrap = document.createElement("div");
     valueWrap.className = "result-value-wrap";
 
+    if (field.kind === "image") {
+      const image = document.createElement("img");
+      image.className = "result-photo";
+      image.src = value;
+      image.alt = field.label;
+      image.referrerPolicy = "no-referrer";
+      valueWrap.append(image);
+    }
+
     const valueElement = document.createElement("code");
     valueElement.className = "result-value";
     valueElement.textContent = value;
@@ -804,6 +826,19 @@ function renderResults(helper, result) {
 }
 
 /**
+ * Показывает сообщение в блоке результата.
+ * @param {string} message
+ * @returns {void}
+ */
+function showResultMessage(message) {
+  resultsElement.innerHTML = "";
+  const row = document.createElement("div");
+  row.className = "result-row";
+  row.textContent = message;
+  resultsElement.append(row);
+}
+
+/**
  * Запускает генерацию текущего хелпера.
  * @returns {void}
  */
@@ -814,20 +849,56 @@ function handleGenerate() {
     return;
   }
 
-  try {
-    const result = helper.generate(getFormValues());
+  const requestId = generateRequestId + 1;
+  generateRequestId = requestId;
+  const helperId = helper.id;
+  generateButton.disabled = true;
+  generateButton.textContent = "Загрузка…";
+
+  const applyResult = (/** @type {Record<string, string>} */ result) => {
+    if (requestId !== generateRequestId || activeHelperId !== helperId) {
+      return;
+    }
+
     helperResults[helper.id] = result;
     currentResult = result;
     renderResults(helper, result);
-  } catch (error) {
+  };
+
+  const applyError = (/** @type {unknown} */ error) => {
+    if (requestId !== generateRequestId || activeHelperId !== helperId) {
+      return;
+    }
+
     currentResult = null;
     delete helperResults[helper.id];
     const message = error instanceof Error ? error.message : String(error);
-    resultsElement.innerHTML = "";
-    const row = document.createElement("div");
-    row.className = "result-row";
-    row.textContent = message;
-    resultsElement.append(row);
+    showResultMessage(message);
+  };
+
+  const finishRequest = () => {
+    if (requestId !== generateRequestId || activeHelperId !== helperId) {
+      return;
+    }
+
+    generateButton.disabled = false;
+    generateButton.textContent = "Сгенерировать";
+  };
+
+  try {
+    const generated = helper.generate(getFormValues());
+
+    if (generated instanceof Promise) {
+      showResultMessage("Загрузка…");
+      void generated.then(applyResult).catch(applyError).finally(finishRequest);
+      return;
+    }
+
+    applyResult(generated);
+    finishRequest();
+  } catch (error) {
+    applyError(error);
+    finishRequest();
   }
 }
 
@@ -961,7 +1032,7 @@ window.addEventListener("hashchange", () => {
 });
 
 const initialHelperId = window.location.hash.replace("#", "");
-activeHelperId = getHelperById(initialHelperId) ? initialHelperId : helpers[0]?.id ?? "";
+activeHelperId = getHelperById(initialHelperId)?.id ?? helpers[0]?.id ?? "";
 renderHistory();
 renderWorkspace();
 

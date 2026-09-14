@@ -1177,17 +1177,19 @@
   /**
    * Собирает тестовый профиль для проверки дата-фильтрации.
    * @param {Record<string, string>} [options]
-   * @returns {Record<string, string>}
+   * @returns {Promise<Record<string, string>> | Record<string, string>}
    */
   function generateUser(options = {}) {
-    if (!generatePassport || !generatePhone || !generateIban) {
-      throw new Error("Сначала подключите генераторы паспорта, телефона и IBAN.");
+    if (options.residentType === "random") {
+      if (typeof Helpers.generateRandomUser !== "function") {
+        throw new Error("Сначала подключите генератор Randomuser.");
+      }
+
+      return Helpers.generateRandomUser(options);
     }
 
-    const residentType = options.residentType || "belarus";
-
-    if (residentType === "foreign") {
-      return generateForeignUser(options);
+    if (!generatePassport || !generatePhone || !generateIban) {
+      throw new Error("Сначала подключите генераторы паспорта, телефона и IBAN.");
     }
 
     return generateBelarusUser(options);
@@ -1199,7 +1201,7 @@
     title: "Пользователь",
     hideHistory: true,
     description:
-      "Целый профиль для проверки дата-фильтрации: житель РБ даёт BY-типы (PASSPORT_BY, PHONE_BY, UNP_BY, IBAN_BY), иностранный житель — универсальные PHONE, IBAN, EMAIL.",
+      "Житель РБ — локальный профиль с BY-типами (паспорт, телефон, УНП, IBAN). Случайный — полный ответ randomuser.me.",
     fields: [
       {
         name: "residentType",
@@ -1208,18 +1210,38 @@
         defaultValue: "belarus",
         options: [
           { value: "belarus", label: "Житель РБ" },
-          { value: "foreign", label: "Иностранный житель" },
+          { value: "random", label: "Случайный" },
         ],
       },
       {
-        name: "country",
+        name: "nat",
         type: "select",
-        label: "Страна",
+        label: "Национальность",
         defaultValue: "any",
-        showWhen: { field: "residentType", value: "foreign" },
+        showWhen: { field: "residentType", value: "random" },
         options: [
           { value: "any", label: "Любая" },
-          ...FOREIGN_COUNTRIES.map((country) => ({ value: country.id, label: country.name })),
+          { value: "us", label: "США" },
+          { value: "gb", label: "Великобритания" },
+          { value: "de", label: "Германия" },
+          { value: "fr", label: "Франция" },
+          { value: "nl", label: "Нидерланды" },
+          { value: "dk", label: "Дания" },
+          { value: "no", label: "Норвегия" },
+          { value: "fi", label: "Финляндия" },
+          { value: "es", label: "Испания" },
+          { value: "ie", label: "Ирландия" },
+          { value: "ch", label: "Швейцария" },
+          { value: "au", label: "Австралия" },
+          { value: "nz", label: "Новая Зеландия" },
+          { value: "ca", label: "Канада" },
+          { value: "br", label: "Бразилия" },
+          { value: "mx", label: "Мексика" },
+          { value: "tr", label: "Турция" },
+          { value: "ua", label: "Украина" },
+          { value: "in", label: "Индия" },
+          { value: "ir", label: "Иран" },
+          { value: "rs", label: "Сербия" },
         ],
       },
       {
@@ -1262,6 +1284,10 @@
       { key: "unp", label: "УНП / налог. номер" },
       { key: "iban", label: "IBAN" },
       { key: "filterText", label: "Текст для фильтра" },
+      ...(Helpers.randomUserResultFields ?? []).filter(
+        (field) =>
+          !["phone", "email", "json"].includes(field.key),
+      ),
       { key: "json", label: "JSON" },
     ],
     generate: generateUser,

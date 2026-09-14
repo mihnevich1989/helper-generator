@@ -29,6 +29,7 @@
  * @typedef {Object} HelperResultField
  * @property {string} key
  * @property {string} label
+ * @property {"text" | "image"} [kind]
  */
 
 /**
@@ -41,7 +42,7 @@
  * @property {string} [resultsTitle]
  * @property {HelperField[]} fields
  * @property {HelperResultField[]} resultFields
- * @property {(values: Record<string, string>) => Record<string, string>} generate
+ * @property {(values: Record<string, string>) => Record<string, string> | Promise<Record<string, string>>} generate
  */
 
 export {};

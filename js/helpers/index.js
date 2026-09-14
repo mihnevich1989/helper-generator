@@ -19,6 +19,10 @@
    * @returns {import("./types.js").HelperDefinition | undefined}
    */
   function getHelperById(id) {
+    if (id === "randomuser") {
+      return helpers.find((helper) => helper.id === "user");
+    }
+
     return helpers.find((helper) => helper.id === id);
   }
 

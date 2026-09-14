@@ -518,7 +518,8 @@ body {
 .field[data-field-name="gender"],
 .field[data-field-name="bank"],
 .field[data-field-name="residentType"],
-.field[data-field-name="country"] {
+.field[data-field-name="country"],
+.field[data-field-name="nat"] {
   grid-column: 1 / -1;
 }
 
@@ -581,7 +582,7 @@ body {
 
 .result-row {
   display: grid;
-  grid-template-columns: 160px 1fr auto;
+  grid-template-columns: minmax(160px, 220px) 1fr auto;
   gap: 12px;
   align-items: start;
   padding-bottom: 12px;
@@ -596,11 +597,22 @@ body {
 .result-label {
   color: var(--muted);
   font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .result-value-wrap {
   position: relative;
   min-width: 0;
+}
+
+.result-photo {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #eee8dc;
 }
 
 .result-value {
