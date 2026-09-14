@@ -1201,7 +1201,7 @@
     title: "Пользователь",
     hideHistory: true,
     description:
-      "Житель РБ — локальный профиль с BY-типами (паспорт, телефон, УНП, IBAN). Случайный — полный ответ randomuser.me.",
+      "Житель РБ — локальный профиль с BY-типами (паспорт, телефон, УНП, IBAN). Случайный — JSON с randomuser.me.",
     fields: [
       {
         name: "residentType",
@@ -1272,6 +1272,7 @@
       },
     ],
     resultFields: [
+      { key: "json", label: "JSON" },
       { key: "residentType", label: "Тип" },
       { key: "country", label: "Страна" },
       { key: "fullName", label: "ФИО" },
@@ -1284,11 +1285,6 @@
       { key: "unp", label: "УНП / налог. номер" },
       { key: "iban", label: "IBAN" },
       { key: "filterText", label: "Текст для фильтра" },
-      ...(Helpers.randomUserResultFields ?? []).filter(
-        (field) =>
-          !["phone", "email", "json"].includes(field.key),
-      ),
-      { key: "json", label: "JSON" },
     ],
     generate: generateUser,
   };
