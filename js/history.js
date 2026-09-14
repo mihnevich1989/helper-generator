@@ -18,6 +18,10 @@
    * @returns {string}
    */
   function getIdentity(helperId, data) {
+    if (helperId === "user") {
+      return `user:${data.email ?? ""}:${data.passport ?? ""}`;
+    }
+
     if (helperId === "passport") {
       return `passport:${data.personalNumber ?? ""}`;
     }

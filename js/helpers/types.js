@@ -37,6 +37,7 @@
  * @property {string} title
  * @property {string} description
  * @property {"generator" | "formatter" | "comparer"} [mode]
+ * @property {boolean} [hideHistory]
  * @property {string} [resultsTitle]
  * @property {HelperField[]} fields
  * @property {HelperResultField[]} resultFields

@@ -36,14 +36,20 @@ body {
 }
 
 .app-formatter,
-.app-comparer {
+.app-comparer,
+.app-no-history {
   grid-template-columns: 240px minmax(0, 1fr);
+}
+
+.app-formatter,
+.app-comparer {
   height: 100vh;
   overflow: hidden;
 }
 
 .app-formatter .history,
-.app-comparer .history {
+.app-comparer .history,
+.app-no-history .history {
   display: none;
 }
 
@@ -510,7 +516,9 @@ body {
 .field[data-field-name="numberFormat"],
 .field[data-field-name="ageMode"],
 .field[data-field-name="gender"],
-.field[data-field-name="bank"] {
+.field[data-field-name="bank"],
+.field[data-field-name="residentType"],
+.field[data-field-name="country"] {
   grid-column: 1 / -1;
 }
 
@@ -575,7 +583,7 @@ body {
   display: grid;
   grid-template-columns: 160px 1fr auto;
   gap: 12px;
-  align-items: center;
+  align-items: start;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line);
 }
@@ -599,6 +607,7 @@ body {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
   font-family: var(--mono);
   font-size: 15px;
   cursor: pointer;

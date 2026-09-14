@@ -233,7 +233,7 @@ function formatCopiedAt(timestamp) {
 function saveCurrentResult() {
   const helper = getHelperById(activeHelperId);
 
-  if (!helper || !currentResult) {
+  if (!helper || !currentResult || helper.hideHistory) {
     return;
   }
 
@@ -246,7 +246,11 @@ function saveCurrentResult() {
  * @returns {void}
  */
 function renderHistory() {
-  const items = historyStore.load();
+  const items = historyStore.load().filter((item) => {
+    const helper = getHelperById(item.helperId);
+
+    return Boolean(helper) && !helper.hideHistory;
+  });
   historyElement.innerHTML = "";
 
   if (items.length === 0) {
@@ -762,6 +766,11 @@ function renderResults(helper, result) {
 
   helper.resultFields.forEach((field) => {
     const value = result[field.key] ?? "";
+
+    if (!value) {
+      return;
+    }
+
     const row = document.createElement("div");
     row.className = "result-row";
 
@@ -872,6 +881,7 @@ function renderWorkspace() {
   workspaceElement.classList.toggle("workspace-comparer", isComparer);
   appElement.classList.toggle("app-formatter", isFormatter);
   appElement.classList.toggle("app-comparer", isComparer);
+  appElement.classList.toggle("app-no-history", Boolean(helper.hideHistory));
   renderNav();
   renderFields(helper, helperFormState[activeHelperId] ?? getFieldDefaults(helper));
 

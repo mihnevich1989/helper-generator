@@ -8,6 +8,7 @@
     Helpers.phoneHelper,
     Helpers.unpHelper,
     Helpers.ibanHelper,
+    Helpers.userHelper,
     Helpers.xmlHelper,
     Helpers.compareHelper,
   ].filter(Boolean));
