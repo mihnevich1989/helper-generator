@@ -1182,7 +1182,7 @@
   function generateUser(options = {}) {
     if (options.residentType === "random") {
       if (typeof Helpers.generateRandomUser !== "function") {
-        throw new Error("Сначала подключите генератор Randomuser.");
+        throw new Error("Сначала подключите локальный генератор Faker.");
       }
 
       return Helpers.generateRandomUser(options);
@@ -1201,7 +1201,7 @@
     title: "Пользователь",
     hideHistory: true,
     description:
-      "Житель РБ — локальный профиль с BY-типами (паспорт, телефон, УНП, IBAN). Случайный — JSON с randomuser.me.",
+      "Житель РБ — локальный профиль с BY-типами (паспорт, телефон, УНП, IBAN). Случайный — один JSON в формате randomuser.me, собирается офлайн через Faker.",
     fields: [
       {
         name: "residentType",

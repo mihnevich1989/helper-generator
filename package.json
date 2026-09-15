@@ -1,5 +1,12 @@
 {
   "name": "helpers",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "scripts": {
+    "build:faker": "esbuild scripts/faker-entry.js --bundle --minify --format=iife --global-name=FakerBundle --outfile=js/vendor/faker.js"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "^9.9.0",
+    "esbuild": "^0.25.9"
+  }
 }

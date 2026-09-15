@@ -20,6 +20,13 @@ npx --yes serve .
 
 Затем откройте предложенный адрес (обычно `http://localhost:3000`).
 
+Для GitHub Pages коммитьте `js/vendor/faker.js` — сайт статический, CDN и `node_modules` в рантайме не используются. Пересборка бандла:
+
+```bash
+npm install
+npm run build:faker
+```
+
 CLI-генерация паспорта:
 
 ```bash
@@ -35,13 +42,13 @@ node passport-generator.js
 | Настройка | Значения |
 | --- | --- |
 | Тип жителя | Житель РБ или случайный |
-| Национальность | Только для случайного: страны randomuser.me |
+| Национальность | Только для случайного: локали Faker |
 | Пол | Любой, мужской, женский |
 | Банк IBAN | Только для жителя РБ |
 
 Житель РБ даёт поля, которые ловят BY-детекторы: паспорт, личный номер, телефон `+375`, УНП, IBAN, ФИО, адрес и email.
 
-Случайный тянет ответ [randomuser.me](https://randomuser.me/) (нужен интернет) и показывает его одним JSON.
+Случайный собирается локально через [Faker](https://fakerjs.dev/) из `js/vendor/faker.js` и отдаёт один JSON в формате [randomuser.me](https://randomuser.me/) v1.4. Интернет не нужен, подходит для GitHub Pages и закрытых сетей.
 
 ### Паспорт РБ
 
@@ -98,9 +105,10 @@ js/app.js                  # навигация, форма, результат�
 js/history.js              # история скопированных карточек
 js/utils.js                # случайные числа и выбор из массива
 js/helpers/types.js        # JSDoc-контракт хелпера
+js/vendor/faker.js         # локальный IIFE-бандл Faker для Pages
 js/helpers/index.js        # реестр хелперов
 js/helpers/user.js
-js/helpers/randomuser.js
+js/helpers/randomuser.js   # случайный пользователь через Faker
 js/helpers/passport.js
 js/helpers/phone.js
 js/helpers/unp.js
