@@ -32,10 +32,11 @@
    * @property {{ prefix: (sex?: "male" | "female") => string, firstName: (sex?: "male" | "female") => string, lastName: (sex?: "male" | "female") => string }} person
    * @property {{ birthdate: (options: { min: number, max: number, mode: "age" }) => Date, past: (options?: { years?: number }) => Date }} date
    * @property {{ street: () => string, city: () => string, zipCode: () => string, state: () => string, latitude: () => number, longitude: () => number }} location
-   * @property {{ email: (options: { firstName: string, lastName: string }) => string, username: (options?: { firstName?: string, lastName?: string }) => string, password: () => string }} internet
+   * @property {{ email: (options: { firstName: string, lastName: string }) => string, username: (options?: { firstName?: string, lastName?: string }) => string, password: () => string, ipv4: () => string, ipv6: () => string, mac: () => string }} internet
    * @property {{ number: (options?: { style?: "national" | "international" }) => string }} phone
    * @property {{ uuid: () => string, hexadecimal: (options: { length: number, casing: "lower" | "upper" | "mixed", prefix: string }) => string, alphanumeric: (options: { length: number, casing?: "lower" | "upper" | "mixed" }) => string, numeric: (length: number) => string, alpha: (options: { length: number, casing: "upper" }) => string }} string
    * @property {{ int: (options: { min: number, max: number }) => number }} number
+   * @property {{ creditCardNumber: (issuer?: string) => string, creditCardCVV: () => string, creditCardIssuer: () => string, pin: (length?: number) => string, iban: (options?: { countryCode?: string }) => string, bic: () => string, accountNumber: () => string, routingNumber: () => string }} finance
    */
 
   /**
@@ -289,6 +290,154 @@
   }
 
   /**
+   * @param {unknown} value
+   * @returns {string}
+   */
+  function toBase64Url(value) {
+    const json = JSON.stringify(value);
+    const utf8 = unescape(encodeURIComponent(json));
+
+    return btoa(utf8).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
+  }
+
+  /**
+   * Собирает фейковый JWT без криптографической подписи.
+   * @param {FakerInstance} faker
+   * @param {{ sub: string, email: string }} claims
+   * @returns {string}
+   */
+  function buildFakeToken(faker, claims) {
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const header = { alg: "HS256", typ: "JWT" };
+    const body = {
+      sub: claims.sub,
+      email: claims.email,
+      iat: issuedAt,
+      exp: issuedAt + 3600,
+    };
+    const signature = faker.string.alphanumeric({ length: 43 });
+
+    return `${toBase64Url(header)}.${toBase64Url(body)}.${signature}`;
+  }
+
+  /**
+   * @param {FakerInstance} faker
+   * @returns {string}
+   */
+  function buildFakePrivateKey(faker) {
+    const lines = [];
+
+    for (let index = 0; index < 6; index += 1) {
+      lines.push(faker.string.alphanumeric({ length: 64 }));
+    }
+
+    return `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----`;
+  }
+
+  /**
+   * @param {FakerInstance} faker
+   * @returns {string}
+   */
+  function buildVin(faker) {
+    return faker.string.alphanumeric({ length: 17, casing: "upper" }).replaceAll(/[IOQ]/g, "A");
+  }
+
+  /**
+   * @param {FakerInstance} faker
+   * @param {string} [countryCode]
+   * @returns {string}
+   */
+  function buildIban(faker, countryCode) {
+    if (countryCode) {
+      try {
+        return faker.finance.iban({ countryCode });
+      } catch (error) {
+        return faker.finance.iban();
+      }
+    }
+
+    return faker.finance.iban();
+  }
+
+  /**
+   * @param {FakerInstance} faker
+   * @param {{ email: string, uuid: string, countryCode: string }} context
+   * @returns {Record<string, unknown>}
+   */
+  function buildSensitiveData(faker, context) {
+    const issuer = faker.finance.creditCardIssuer();
+    const expMonth = String(faker.number.int({ min: 1, max: 12 })).padStart(2, "0");
+    const expYear = String(new Date().getFullYear() + faker.number.int({ min: 1, max: 5 })).slice(-2);
+
+    return {
+      payment: {
+        cardBrand: issuer,
+        cardNumber: faker.finance.creditCardNumber(issuer),
+        cardExpiration: `${expMonth}/${expYear}`,
+        cvv: faker.finance.creditCardCVV(),
+        pin: faker.finance.pin(4),
+      },
+      bank: {
+        iban: buildIban(faker, context.countryCode),
+        bic: faker.finance.bic(),
+        accountNumber: faker.finance.accountNumber(),
+        routingNumber: faker.finance.routingNumber(),
+      },
+      documents: {
+        passport: faker.string.alphanumeric({ length: 9, casing: "upper" }),
+        driverLicense: `${faker.string.alpha({ length: 1, casing: "upper" })}${faker.string.numeric(12)}`,
+      },
+      credentials: {
+        refreshToken: buildFakeToken(faker, { sub: context.uuid, email: context.email }),
+        apiKey: `sk_live_${faker.string.alphanumeric({ length: 32 })}`,
+        sessionId: faker.string.hexadecimal({ length: 40, casing: "lower", prefix: "" }),
+        totpSecret: faker.string.alphanumeric({ length: 16, casing: "upper" }),
+        recoveryCodes: [
+          faker.string.alphanumeric({ length: 8, casing: "lower" }),
+          faker.string.alphanumeric({ length: 8, casing: "lower" }),
+          faker.string.alphanumeric({ length: 8, casing: "lower" }),
+        ],
+        privateKey: buildFakePrivateKey(faker),
+      },
+      network: {
+        ip: faker.internet.ipv4(),
+        ipv6: faker.internet.ipv6(),
+        mac: faker.internet.mac(),
+        userAgent: faker.helpers.arrayElement([
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15",
+          "Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0",
+        ]),
+      },
+      health: {
+        insuranceNumber: faker.string.numeric(10),
+        bloodType: faker.helpers.arrayElement(["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]),
+        diagnosis: faker.helpers.arrayElement([
+          "Hypertension",
+          "Type 2 diabetes",
+          "Asthma",
+          "Migraine",
+        ]),
+      },
+      vehicle: {
+        plate: `${faker.string.alpha({ length: 3, casing: "upper" })}-${faker.string.numeric(4)}`,
+        vin: buildVin(faker),
+      },
+      crypto: {
+        wallet: `0x${faker.string.hexadecimal({ length: 40, casing: "lower", prefix: "" })}`,
+      },
+      personal: {
+        maidenName: faker.person.lastName(),
+        emergencyContact: {
+          name: `${faker.person.firstName()} ${faker.person.lastName()}`,
+          phone: faker.phone.number({ style: "international" }),
+          relationship: faker.helpers.arrayElement(["spouse", "parent", "sibling"]),
+        },
+      },
+    };
+  }
+
+  /**
    * Собирает JSON в формате randomuser.me v1.4.
    * @param {Record<string, string>} [options]
    * @returns {Record<string, string>}
@@ -306,6 +455,10 @@
     const birthDate = faker.date.birthdate({ min: 18, max: 65, mode: "age" });
     const registeredDate = faker.date.past({ years: 15 });
     const timezone = faker.helpers.arrayElement(TIMEZONES);
+    const email = faker.internet.email({ firstName, lastName }).toLowerCase();
+    const uuid = faker.string.uuid();
+    const token = buildFakeToken(faker, { sub: uuid, email });
+    const technicalFaker = new bundle.Faker({ locale: [bundle.en] });
 
     const payload = {
       results: [
@@ -331,9 +484,9 @@
             },
             timezone,
           },
-          email: faker.internet.email({ firstName, lastName }).toLowerCase(),
+          email,
           login: {
-            uuid: faker.string.uuid(),
+            uuid,
             username: faker.internet.username({ firstName, lastName }),
             password: faker.internet.password(),
             salt: faker.string.alphanumeric({ length: 8 }),
@@ -341,6 +494,7 @@
             sha1: faker.string.hexadecimal({ length: 40, casing: "lower", prefix: "" }),
             sha256: faker.string.hexadecimal({ length: 64, casing: "lower", prefix: "" }),
           },
+          token,
           dob: {
             date: birthDate.toISOString(),
             age: yearsSince(birthDate),
@@ -356,6 +510,11 @@
             value: country.buildId ? country.buildId(faker, birthDate) : null,
           },
           nat: country.id.toUpperCase(),
+          sensitive: buildSensitiveData(technicalFaker, {
+            email,
+            uuid,
+            countryCode: country.id.toUpperCase(),
+          }),
         },
       ],
       info: {

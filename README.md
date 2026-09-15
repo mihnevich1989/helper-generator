@@ -48,7 +48,7 @@ node passport-generator.js
 
 Житель РБ даёт поля, которые ловят BY-детекторы: паспорт, личный номер, телефон `+375`, УНП, IBAN, ФИО, адрес и email.
 
-Случайный собирается локально через [Faker](https://fakerjs.dev/) из `js/vendor/faker.js` и отдаёт один JSON в формате [randomuser.me](https://randomuser.me/) v1.4. Интернет не нужен, подходит для GitHub Pages и закрытых сетей.
+Случайный собирается локально через [Faker](https://fakerjs.dev/) из `js/vendor/faker.js` и отдаёт один JSON в формате [randomuser.me](https://randomuser.me/) v1.4 плюс блок `sensitive` (карта, банк, документы, секреты, сеть, здоровье). Интернет не нужен, подходит для GitHub Pages и закрытых сетей.
 
 ### Паспорт РБ
 
