@@ -26,6 +26,10 @@
       return `passport:${data.personalNumber ?? ""}`;
     }
 
+    if (helperId === "idcard") {
+      return `idcard:${data.identificationNumber ?? ""}:${data.documentNumber ?? ""}`;
+    }
+
     if (helperId === "phone") {
       return `phone:${data.e164 ?? data.digits ?? ""}`;
     }

@@ -5,6 +5,7 @@
    */
   const helpers = Object.freeze([
     Helpers.passportHelper,
+    Helpers.idCardHelper,
     Helpers.phoneHelper,
     Helpers.unpHelper,
     Helpers.ibanHelper,

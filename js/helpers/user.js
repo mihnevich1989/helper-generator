@@ -3,6 +3,7 @@
   const getRandomItem = Helpers.getRandomItem;
   const padNumber = Helpers.padNumber;
   const generatePassport = Helpers.generatePassport;
+  const generateIdCardDocumentNumber = Helpers.generateIdCardDocumentNumber;
   const generatePhone = Helpers.generatePhone;
   const generateIban = Helpers.generateIban;
 
@@ -1365,7 +1366,7 @@
         ? getRandomItem(/** @type {const} */ (["не замужем", "замужем", "разведена"]))
         : getRandomItem(/** @type {const} */ (["холост", "женат", "разведён"]));
     const driverLicense = padNumber(getRandomInt(100000000, 999999999), 9);
-    const idCard = padNumber(getRandomInt(100000000, 999999999), 9);
+    const idCard = generateIdCardDocumentNumber();
     const militaryId =
       gender === "male" ? `${getRandomItem(/** @type {const} */ (["АБ", "ВК", "ГМ"]))} ${padNumber(getRandomInt(0, 999999), 6)}` : "";
     const birthCertificate = `I-${padNumber(getRandomInt(1, 99), 2)} ${padNumber(getRandomInt(0, 999999), 6)}`;
@@ -1440,6 +1441,7 @@
           validUntil: formatDotDate(validUntil),
         },
         idCard: {
+          identificationNumber: passport.personalNumber,
           number: idCard,
           issuedAt: formatDotDate(idIssuedAt),
           validUntil: formatDotDate(addYears(idIssuedAt, 10)),
@@ -1577,8 +1579,8 @@
       return Helpers.generateRandomUser(options);
     }
 
-    if (!generatePassport || !generatePhone || !generateIban) {
-      throw new Error("Сначала подключите генераторы паспорта, телефона и IBAN.");
+    if (!generatePassport || !generateIdCardDocumentNumber || !generatePhone || !generateIban) {
+      throw new Error("Сначала подключите генераторы паспорта, ID-карты, телефона и IBAN.");
     }
 
     return generateBelarusUser(options);

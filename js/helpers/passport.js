@@ -32,6 +32,8 @@ const PERSONAL_NUMBER_SIGNATURE = "PB";
 const MODERN_NUMBER_LETTER = "A";
 const MODERN_NUMBER_MIN = 7000000;
 const MODERN_NUMBER_MAX = 7999999;
+const IDENTIFICATION_SEQUENCE_MAX = 999;
+const IDENTIFICATION_UNIQUE_ATTEMPTS = 16;
 const FIRST_PASSPORT_AGE = 14;
 const NEW_FORMAT_START = new Date(2012, 0, 1);
 const DEFAULT_MIN_AGE = 21;
@@ -201,17 +203,62 @@ function generateClassicPersonalNumber(birthDate, gender, regionLetter) {
   return `${payload}${calculateCheckDigit(payload)}`;
 }
 
+/** @type {Set<string>} */
+const usedIdentificationGroups = new Set();
+
+/**
+ * @typedef {Object} IdentificationNumberData
+ * @property {string} identificationNumber
+ * @property {string} randomGroup
+ * @property {string} letter
+ * @property {string} sequence
+ * @property {string} signature
+ * @property {string} checkDigit
+ * @property {string} composition
+ */
+
+/**
+ * Идентификационный номер по постановлению МВД № 345.
+ * Группы: 7000000–7999999, символ A, номер последовательности, сигнатура PB, контрольная цифра.
+ * @returns {IdentificationNumberData}
+ */
+function generateIdentificationNumber() {
+  let randomGroup = String(getRandomInt(MODERN_NUMBER_MIN, MODERN_NUMBER_MAX));
+
+  for (let attempt = 0; attempt < IDENTIFICATION_UNIQUE_ATTEMPTS; attempt += 1) {
+    if (!usedIdentificationGroups.has(randomGroup)) {
+      break;
+    }
+
+    randomGroup = String(getRandomInt(MODERN_NUMBER_MIN, MODERN_NUMBER_MAX));
+  }
+
+  usedIdentificationGroups.add(randomGroup);
+
+  const sequence = padNumber(getRandomInt(0, IDENTIFICATION_SEQUENCE_MAX), 3);
+  const letter = MODERN_NUMBER_LETTER;
+  const signature = PERSONAL_NUMBER_SIGNATURE;
+  const payload = `${randomGroup}${letter}${sequence}${signature}`;
+  const checkDigit = String(calculateCheckDigit(payload));
+
+  return {
+    identificationNumber: `${payload}${checkDigit}`,
+    randomGroup,
+    letter,
+    sequence,
+    signature,
+    checkDigit,
+    composition: `${randomGroup} ${letter} ${sequence} ${signature} ${checkDigit}`,
+  };
+}
+
 /**
  * Личный номер нового образца (с 01.01.2012): случайные 7xxxxxxAxxxPB.
  * Дата рождения в номер не входит.
  * @returns {string}
  */
 function generateModernPersonalNumber() {
-  const randomGroup = String(getRandomInt(MODERN_NUMBER_MIN, MODERN_NUMBER_MAX));
-  const sequenceGroup = padNumber(getRandomInt(0, 999), 3);
-  const payload = `${randomGroup}${MODERN_NUMBER_LETTER}${sequenceGroup}${PERSONAL_NUMBER_SIGNATURE}`;
-
-  return `${payload}${calculateCheckDigit(payload)}`;
+  return generateIdentificationNumber().identificationNumber;
 }
 
 /**
@@ -363,6 +410,7 @@ const passportHelper = {
   };
 
   Helpers.calculateCheckDigit = calculateCheckDigit;
+  Helpers.generateIdentificationNumber = generateIdentificationNumber;
   Helpers.generatePassport = generatePassport;
   Helpers.passportHelper = passportHelper;
 })(globalThis.Helpers = globalThis.Helpers || {});
