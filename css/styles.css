@@ -169,6 +169,16 @@ body {
   overflow: hidden;
 }
 
+.workspace-formatter .field[data-field-name="filter"] {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.workspace-formatter .field[data-field-name="filter"] .field-control {
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
 .workspace-formatter .results h2 {
   margin: 0 0 6px;
   font-size: 13px;

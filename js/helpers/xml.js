@@ -899,24 +899,33 @@
     return error ? shiftValidationError(error, start, source) : null;
   }
 
-  /**
-   * Форматирует список XML-документов.
-   * @param {string[]} documents
-   * @returns {string}
-   */
-  function formatDocuments(documents) {
-    return documents
-      .map((document, index) => {
-        const formatted = formatXmlDocument(expandEscapedWhitespace(decodeHtmlEntities(document)));
+/**
+ * Форматирует список XML-документов.
+ * @param {string[]} documents
+ * @param {string[]} [filters]
+ * @returns {string}
+ */
+function formatDocuments(documents, filters = []) {
+  const parts = documents.map((document, index) => {
+    const formatted = formatXmlDocument(expandEscapedWhitespace(decodeHtmlEntities(document)), filters);
 
-        if (documents.length === 1) {
-          return formatted;
-        }
+    if (filters.length > 0 && !formatted) {
+      return "";
+    }
 
-        return `<!-- документ ${index + 1} -->\n${formatted}`;
-      })
-      .join("\n\n");
+    if (documents.length === 1) {
+      return formatted;
+    }
+
+    return `<!-- документ ${index + 1} -->\n${formatted}`;
+  });
+
+  if (filters.length > 0) {
+    return parts.filter(Boolean).join("\n\n");
   }
+
+  return parts.join("\n\n");
+}
 
   /**
    * Собирает исходный XML из чистого текста или массива строк.
@@ -1364,78 +1373,327 @@
     return fragment;
   }
 
-  /**
-   * Форматирует XML переносами и отступами.
-   * @param {string} xml
-   * @returns {string}
-   */
-  function formatXmlDocument(xml) {
-    const source = xml.replace(/^\uFEFF/, "").trim();
+/**
+ * @typedef {Object} XmlNode
+ * @property {"element" | XmlTokenType} type
+ * @property {string} [name]
+ * @property {XmlToken | null} [open]
+ * @property {XmlToken | null} [close]
+ * @property {XmlToken | null} [token]
+ * @property {XmlNode[]} children
+ */
 
-    if (!source) {
-      return "";
+/**
+ * Разбирает список имён полей через запятую.
+ * @param {string} filter
+ * @returns {string[]}
+ */
+function parseFieldFilter(filter) {
+  /** @type {string[]} */
+  const names = [];
+
+  filter.split(",").forEach((part) => {
+    const name = part
+      .trim()
+      .replace(/^<\/?\s*/, "")
+      .replace(/\s*\/?>$/, "")
+      .trim()
+      .toLowerCase();
+
+    if (!name || names.includes(name)) {
+      return;
     }
 
-    return formatTokens(tokenizeXml(source));
+    names.push(name);
+  });
+
+  return names;
+}
+
+/**
+ * Локальное имя тега без префикса пространства имён.
+ * @param {string} name
+ * @returns {string}
+ */
+function getLocalTagName(name) {
+  const colonIndex = name.lastIndexOf(":");
+
+  if (colonIndex === -1) {
+    return name;
   }
 
-  /**
-   * Форматирует вход: чистый XML, массив строк или лог с несколькими документами.
-   * @param {string} raw
-   * @returns {string}
-   */
-  function formatXmlInput(raw) {
-    const trimmed = raw.trim();
+  return name.slice(colonIndex + 1);
+}
 
-    if (!trimmed) {
-      return "";
+/**
+ * Проверяет, есть ли имя тега в фильтре.
+ * @param {string} tagName
+ * @param {string[]} filters
+ * @returns {boolean}
+ */
+function tagNameMatchesFilter(tagName, filters) {
+  const fullName = tagName.toLowerCase();
+  const localName = getLocalTagName(tagName).toLowerCase();
+
+  return filters.some((filterName) => filterName === fullName || filterName === localName);
+}
+
+/**
+ * Собирает дерево из токенов XML.
+ * @param {XmlToken[]} tokens
+ * @returns {XmlNode[]}
+ */
+function buildXmlForest(tokens) {
+  /** @type {XmlNode[]} */
+  const roots = [];
+  /** @type {XmlNode[]} */
+  const stack = [{ type: "element", name: "", open: null, close: null, token: null, children: roots }];
+
+  tokens.forEach((token) => {
+    const parent = stack[stack.length - 1];
+
+    if (!parent) {
+      return;
     }
 
-    try {
-      const parsed = JSON.parse(trimmed);
+    if (token.type === "open") {
+      /** @type {XmlNode} */
+      const node = {
+        type: "element",
+        name: getTagName(token.value),
+        open: token,
+        close: null,
+        token: null,
+        children: [],
+      };
+      parent.children.push(node);
+      stack.push(node);
+      return;
+    }
 
-      if (Array.isArray(parsed) && parsed.every((item) => typeof item === "string")) {
-        const joined = parsed.join("");
-        const nestedDocuments = extractXmlDocuments(joined);
-
-        if (nestedDocuments.length > 0) {
-          return formatDocuments(nestedDocuments);
-        }
-
-        return formatXmlDocument(expandEscapedWhitespace(joined));
+    if (token.type === "close") {
+      if (stack.length === 1) {
+        return;
       }
 
-      if (typeof parsed === "string") {
-        return formatXmlInput(parsed);
+      const node = stack.pop();
+
+      if (node) {
+        node.close = token;
       }
-    } catch {
-      // Не JSON — ищем XML в тексте лога.
+
+      return;
     }
 
-    const documents = extractXmlDocuments(trimmed);
-
-    if (documents.length > 0) {
-      return formatDocuments(documents);
+    if (token.type === "empty") {
+      parent.children.push({
+        type: "element",
+        name: getTagName(token.value),
+        open: token,
+        close: null,
+        token: null,
+        children: [],
+      });
+      return;
     }
 
-    const source = resolveXmlSource(trimmed);
+    parent.children.push({
+      type: token.type,
+      name: "",
+      open: null,
+      close: null,
+      token,
+      children: [],
+    });
+  });
 
-    if (!source.trim()) {
-      return "";
+  return roots;
+}
+
+/**
+ * Оставляет указанные поля и родительские теги вокруг них.
+ * Совпавшее поле забирается целиком, вместе с вложенным содержимым.
+ * @param {XmlNode[]} nodes
+ * @param {string[]} filters
+ * @returns {XmlNode[]}
+ */
+function pruneXmlNodes(nodes, filters) {
+  /** @type {XmlNode[]} */
+  const result = [];
+
+  nodes.forEach((node) => {
+    if (node.type !== "element") {
+      return;
     }
 
-    return formatXmlDocument(source);
+    if (tagNameMatchesFilter(node.name ?? "", filters)) {
+      result.push(node);
+      return;
+    }
+
+    const children = pruneXmlNodes(node.children, filters);
+
+    if (children.length === 0) {
+      return;
+    }
+
+    result.push({
+      type: "element",
+      name: node.name,
+      open: node.open,
+      close: node.close,
+      token: null,
+      children,
+    });
+  });
+
+  return result;
+}
+
+/**
+ * Разворачивает узлы обратно в токены.
+ * @param {XmlNode[]} nodes
+ * @param {XmlToken[]} tokens
+ * @returns {void}
+ */
+function flattenXmlNodes(nodes, tokens) {
+  nodes.forEach((node) => {
+    if (node.type !== "element") {
+      if (node.token) {
+        tokens.push(node.token);
+      }
+
+      return;
+    }
+
+    if (node.open) {
+      tokens.push(node.open);
+    }
+
+    flattenXmlNodes(node.children, tokens);
+
+    if (node.close) {
+      tokens.push(node.close);
+    }
+  });
+}
+
+/**
+ * Убирает из токенов поля, которых нет в фильтре.
+ * @param {XmlToken[]} tokens
+ * @param {string[]} filters
+ * @returns {XmlToken[]}
+ */
+function filterXmlTokens(tokens, filters) {
+  const forest = buildXmlForest(tokens);
+  const filtered = pruneXmlNodes(forest, filters);
+
+  if (filtered.length === 0) {
+    return [];
   }
+
+  /** @type {XmlToken[]} */
+  const result = [];
+
+  forest.forEach((node) => {
+    if (node.type === "declare" && node.token) {
+      result.push(node.token);
+    }
+  });
+
+  flattenXmlNodes(filtered, result);
+  return result;
+}
+
+/**
+ * Форматирует XML переносами и отступами.
+ * @param {string} xml
+ * @param {string[]} [filters]
+ * @returns {string}
+ */
+function formatXmlDocument(xml, filters = []) {
+  const source = xml.replace(/^\uFEFF/, "").trim();
+
+  if (!source) {
+    return "";
+  }
+
+  const tokens = tokenizeXml(source);
+  const visible = filters.length > 0 ? filterXmlTokens(tokens, filters) : tokens;
+
+  if (visible.length === 0) {
+    return "";
+  }
+
+  return formatTokens(visible);
+}
+
+/**
+ * Форматирует вход: чистый XML, массив строк или лог с несколькими документами.
+ * @param {string} raw
+ * @param {string} [filter]
+ * @returns {string}
+ */
+function formatXmlInput(raw, filter = "") {
+  const trimmed = raw.trim();
+  const filters = parseFieldFilter(filter);
+
+  if (!trimmed) {
+    return "";
+  }
+
+  try {
+    const parsed = JSON.parse(trimmed);
+
+    if (Array.isArray(parsed) && parsed.every((item) => typeof item === "string")) {
+      const joined = parsed.join("");
+      const nestedDocuments = extractXmlDocuments(joined);
+
+      if (nestedDocuments.length > 0) {
+        return formatDocuments(nestedDocuments, filters);
+      }
+
+      return formatXmlDocument(expandEscapedWhitespace(joined), filters);
+    }
+
+    if (typeof parsed === "string") {
+      return formatXmlInput(parsed, filter);
+    }
+  } catch {
+    // Не JSON — ищем XML в тексте лога.
+  }
+
+  const documents = extractXmlDocuments(trimmed);
+
+  if (documents.length > 0) {
+    return formatDocuments(documents, filters);
+  }
+
+  const source = resolveXmlSource(trimmed);
+
+  if (!source.trim()) {
+    return "";
+  }
+
+  return formatXmlDocument(source, filters);
+}
 
   /** @type {import("./types.js").HelperDefinition} */
   const xmlHelper = {
     id: "xml",
     title: "XML форматтер",
     description:
-      "Вставьте XML слева — справа появится читаемый документ с переносами и отступами. Подходят одна строка, массив строк и логи вида [xml] for request [xml].",
+      "Вставьте XML слева — справа появится читаемый документ с переносами и отступами. В фильтре через запятую можно оставить только нужные поля. Подходят одна строка, массив строк и логи вида [xml] for request [xml].",
     mode: "formatter",
     resultsTitle: "Отформатированный XML",
     fields: [
+      {
+        name: "filter",
+        type: "text",
+        label: "Фильтр полей",
+        defaultValue: "",
+        placeholder: "amount, currency, status",
+      },
       {
         name: "source",
         type: "textarea",
@@ -1449,15 +1707,18 @@
     resultFields: [{ key: "formatted", label: "XML" }],
     generate: (values) => {
       const source = values.source ?? "";
-      let formatted = formatXmlInput(source);
+      const filter = values.filter ?? "";
+      const filters = parseFieldFilter(filter);
+      let formatted = formatXmlInput(source, filter);
       const error = validateXmlInput(source);
 
-      if (!formatted && source.trim()) {
+      if (!formatted && source.trim() && filters.length === 0) {
         formatted = source.trim();
       }
 
       return {
         formatted,
+        filterEmpty: filters.length > 0 && Boolean(source.trim()) && !formatted && !error ? "1" : "",
         error: error?.message ?? "",
         errorIndex: error ? String(error.index) : "",
         errorLength: error ? String(error.length) : "",

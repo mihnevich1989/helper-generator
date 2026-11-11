@@ -459,15 +459,23 @@ function createFieldControl(field, currentValue) {
     return textarea;
   }
 
-  if (field.type === "number") {
+  if (field.type === "number" || field.type === "text") {
     const input = document.createElement("input");
-    input.type = "number";
+    input.type = field.type;
     input.className = "field-control";
     input.name = field.name;
     input.dataset.field = field.name;
-    input.min = String(field.min ?? 0);
-    input.max = String(field.max ?? 120);
     input.value = currentValue;
+
+    if (field.type === "number") {
+      input.min = String(field.min ?? 0);
+      input.max = String(field.max ?? 120);
+      return input;
+    }
+
+    input.placeholder = field.placeholder ?? "";
+    input.spellcheck = false;
+    input.autocomplete = "off";
     return input;
   }
 
@@ -691,7 +699,10 @@ function renderFormatterResult(helper, result) {
   if (!value && !errorMessage) {
     const empty = document.createElement("p");
     empty.className = "results-empty formatter-empty";
-    empty.textContent = "Вставьте XML слева — справа появится форматирование.";
+    empty.textContent =
+      result.filterEmpty === "1"
+        ? "По фильтру ничего не найдено."
+        : "Вставьте XML слева — справа появится форматирование.";
     resultsElement.append(empty);
     return;
   }
