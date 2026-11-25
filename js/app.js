@@ -94,6 +94,11 @@ function getFormValues() {
       return;
     }
 
+    if (field instanceof HTMLInputElement && field.type === "checkbox") {
+      values[field.name] = field.checked ? "1" : "0";
+      return;
+    }
+
     values[field.name] = field.value;
   });
 
@@ -435,12 +440,229 @@ function bindSelectAllOnFocus(textarea) {
 }
 
 /**
+ * Разбирает ввод тегов символов.
+ * Запятая и пробел разделяют символы, каждый символ становится отдельным тегом.
+ * Строка из одних запятых добавляет сам символ запятой.
+ * @param {string} raw
+ * @returns {string[]}
+ */
+function readSymbolTags(raw) {
+  const compact = raw.replaceAll("\r", "");
+
+  if (/^,+$/u.test(compact)) {
+    return [","];
+  }
+
+  /** @type {string[]} */
+  const tags = [];
+
+  for (const symbol of compact) {
+    if (symbol === "," || symbol === " " || symbol === "\n" || symbol === "\t") {
+      continue;
+    }
+
+    tags.push(symbol);
+  }
+
+  return tags;
+}
+
+/**
+ * Поле символов: пробел, запятая или Enter добавляют тег, каждый тег удаляется отдельно.
+ * @param {import("./helpers/types.js").HelperField} field
+ * @param {string} currentValue
+ * @returns {HTMLDivElement}
+ */
+function createTagsControl(field, currentValue) {
+  /** @type {string[]} */
+  const symbols = [];
+
+  for (const symbol of currentValue) {
+    if (symbol === " " || symbols.includes(symbol)) {
+      continue;
+    }
+
+    symbols.push(symbol);
+  }
+
+  const root = document.createElement("div");
+  root.className = "symbol-tags";
+
+  const hidden = document.createElement("input");
+  hidden.type = "hidden";
+  hidden.name = field.name;
+  hidden.dataset.field = field.name;
+  hidden.value = symbols.join("");
+
+  const list = document.createElement("div");
+  list.className = "symbol-tag-list";
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "symbol-tags-input";
+  input.placeholder = field.placeholder ?? "Символ, затем пробел или запятая";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.setAttribute("aria-label", field.label);
+
+  /**
+   * Записывает текущие теги в скрытое поле и сохраняет значение формы.
+   * @returns {void}
+   */
+  function syncHidden() {
+    hidden.value = symbols.join("");
+    hidden.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  /**
+   * Перерисовывает теги символов.
+   * @returns {void}
+   */
+  function renderTags() {
+    list.replaceChildren();
+
+    symbols.forEach((symbol, index) => {
+      const chip = document.createElement("span");
+      chip.className = "symbol-tag";
+
+      const caption = document.createElement("span");
+      caption.className = "symbol-tag-char";
+      caption.textContent = symbol;
+
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "symbol-tag-remove";
+      removeButton.textContent = "×";
+      removeButton.setAttribute("aria-label", `Удалить ${symbol}`);
+      removeButton.addEventListener("click", () => {
+        symbols.splice(index, 1);
+        syncHidden();
+        renderTags();
+        input.focus();
+      });
+
+      chip.append(caption, removeButton);
+      list.append(chip);
+    });
+  }
+
+  /**
+   * Добавляет символы из сырой строки ввода.
+   * @param {string} raw
+   * @returns {void}
+   */
+  function commitRaw(raw) {
+    readSymbolTags(raw).forEach((symbol) => {
+      if (!symbols.includes(symbol)) {
+        symbols.push(symbol);
+      }
+    });
+    syncHidden();
+    renderTags();
+  }
+
+  input.addEventListener("input", () => {
+    if (!/[\s,]/u.test(input.value)) {
+      return;
+    }
+
+    const raw = input.value;
+    input.value = "";
+    commitRaw(raw);
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commitRaw(input.value);
+      input.value = "";
+      return;
+    }
+
+    if (event.key !== "Backspace" || input.value !== "" || symbols.length === 0) {
+      return;
+    }
+
+    symbols.pop();
+    syncHidden();
+    renderTags();
+  });
+
+  input.addEventListener("blur", () => {
+    if (input.value === "") {
+      return;
+    }
+
+    commitRaw(input.value);
+    input.value = "";
+  });
+
+  root.addEventListener("click", (event) => {
+    const target = event.target;
+
+    if (target instanceof HTMLElement && target.closest("button")) {
+      return;
+    }
+
+    input.focus();
+  });
+
+  renderTags();
+  root.append(hidden, list, input);
+  return root;
+}
+
+/**
+ * Подпись поля. У сравнения рядом с названием стоит длина и позиция курсора.
+ * @param {import("./helpers/types.js").HelperDefinition} helper
+ * @param {import("./helpers/types.js").HelperField} field
+ * @returns {HTMLSpanElement}
+ */
+function createFieldCaption(helper, field) {
+  const caption = document.createElement("span");
+  caption.className = "field-label";
+
+  if (helper.mode !== "comparer" || field.type !== "textarea") {
+    caption.textContent = field.label;
+    return caption;
+  }
+
+  caption.classList.add("field-label-row");
+
+  const title = document.createElement("span");
+  title.textContent = field.label;
+
+  const meta = document.createElement("span");
+  meta.className = "field-meta";
+  meta.dataset.fieldMeta = field.name;
+  meta.title = "Длина текста и смещение курсора от начала. 0 — курсор перед первым символом.";
+  meta.textContent = "0 симв. · курсор 0";
+
+  caption.append(title, meta);
+  return caption;
+}
+
+/**
  * Создаёт элемент поля формы.
  * @param {import("./helpers/types.js").HelperField} field
  * @param {string} currentValue
- * @returns {HTMLSelectElement | HTMLInputElement | HTMLTextAreaElement}
+ * @returns {HTMLSelectElement | HTMLInputElement | HTMLTextAreaElement | HTMLDivElement}
  */
 function createFieldControl(field, currentValue) {
+  if (field.type === "tags") {
+    return createTagsControl(field, currentValue);
+  }
+
+  if (field.type === "checkbox") {
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.className = "field-control-checkbox";
+    input.name = field.name;
+    input.dataset.field = field.name;
+    input.checked = currentValue === "1";
+    return input;
+  }
+
   if (field.type === "textarea") {
     const textarea = document.createElement("textarea");
     textarea.className = "field-control field-control-textarea";
@@ -511,16 +733,30 @@ function renderFields(helper, currentValues = {}) {
       return;
     }
 
-    const wrapper = document.createElement("label");
+    const isTags = field.type === "tags";
+    const isCheckbox = field.type === "checkbox";
+    const wrapper = isTags ? document.createElement("div") : document.createElement("label");
     wrapper.className = "field";
     wrapper.dataset.fieldName = field.name;
 
-    const caption = document.createElement("span");
-    caption.className = "field-label";
-    caption.textContent = field.label;
+    if (isTags) {
+      wrapper.classList.add("field-wide");
+    }
 
+    if (isCheckbox) {
+      wrapper.classList.add("field-check");
+    }
+
+    const caption = createFieldCaption(helper, field);
     const currentValue = values[field.name] ?? field.defaultValue ?? "";
-    wrapper.append(caption, createFieldControl(field, currentValue));
+    const control = createFieldControl(field, currentValue);
+
+    if (isCheckbox) {
+      wrapper.append(control, caption);
+    } else {
+      wrapper.append(caption, control);
+    }
+
     fieldsElement.append(wrapper);
   });
 }
@@ -605,6 +841,34 @@ function handleComparerScroll(textarea) {
 }
 
 /**
+ * Текст счётчика поля сравнения: длина и позиция курсора.
+ * @param {HTMLTextAreaElement} textarea
+ * @returns {string}
+ */
+function formatComparerMeta(textarea) {
+  const length = textarea.value.length;
+  const start = textarea.selectionStart ?? 0;
+  const end = textarea.selectionEnd ?? start;
+  const cursor = start === end ? String(start) : `${start}–${end}`;
+  return `${length} симв. · курсор ${cursor}`;
+}
+
+/**
+ * Обновляет длину и позицию курсора у поля сравнения.
+ * @param {HTMLTextAreaElement} textarea
+ * @returns {void}
+ */
+function updateComparerMeta(textarea) {
+  const meta = textarea.closest(".field")?.querySelector("[data-field-meta]");
+
+  if (!(meta instanceof HTMLElement)) {
+    return;
+  }
+
+  meta.textContent = formatComparerMeta(textarea);
+}
+
+/**
  * Оборачивает поля сравнения слоем подсветки.
  * @returns {void}
  */
@@ -627,6 +891,17 @@ function wrapComparerPanes() {
     textarea.addEventListener("scroll", () => {
       handleComparerScroll(textarea);
     });
+
+    const refreshMeta = () => {
+      updateComparerMeta(textarea);
+    };
+
+    refreshMeta();
+    textarea.addEventListener("input", refreshMeta);
+    textarea.addEventListener("keyup", refreshMeta);
+    textarea.addEventListener("click", refreshMeta);
+    textarea.addEventListener("focus", refreshMeta);
+    textarea.addEventListener("select", refreshMeta);
   });
 }
 
@@ -982,6 +1257,16 @@ function renderWorkspace() {
 formElement.addEventListener("submit", (event) => {
   event.preventDefault();
   handleGenerate();
+});
+
+document.addEventListener("selectionchange", () => {
+  const active = document.activeElement;
+
+  if (!(active instanceof HTMLTextAreaElement) || !active.closest(".comparer-pane")) {
+    return;
+  }
+
+  updateComparerMeta(active);
 });
 
 fieldsElement.addEventListener("input", () => {

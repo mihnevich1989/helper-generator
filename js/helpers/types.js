@@ -13,7 +13,7 @@
 /**
  * @typedef {Object} HelperField
  * @property {string} name
- * @property {"select" | "number" | "textarea" | "text"} type
+ * @property {"select" | "number" | "textarea" | "text" | "checkbox" | "tags"} type
  * @property {string} label
  * @property {HelperFieldOption[]} [options]
  * @property {string} [defaultValue]

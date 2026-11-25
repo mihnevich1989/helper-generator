@@ -11,6 +11,7 @@
     Helpers.ibanHelper,
     Helpers.userHelper,
     Helpers.xmlHelper,
+    Helpers.loremHelper,
     Helpers.compareHelper,
   ].filter(Boolean));
 
