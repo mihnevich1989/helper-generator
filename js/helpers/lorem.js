@@ -515,30 +515,19 @@ function sprinkleDigits(text, digits) {
 }
 
 /**
- * Собирает только числа. Каждое число — от 1 до 5 цифр.
+ * Собирает строку ровно из указанного количества цифр.
  * @param {number} count
  * @param {readonly string[]} digits
- * @param {boolean} dropSpaces
  * @returns {string}
  */
-function buildNumbers(count, digits, dropSpaces) {
-  /** @type {string[]} */
-  const numbers = [];
-  const nonZero = digits.filter((digit) => digit !== "0");
+function buildNumbers(count, digits) {
+  let text = "";
 
   for (let index = 0; index < count; index += 1) {
-    const length = getRandomInt(1, 5);
-    let number = "";
-
-    for (let digitIndex = 0; digitIndex < length; digitIndex += 1) {
-      const pool = digitIndex === 0 && length > 1 && nonZero.length > 0 ? nonZero : digits;
-      number += pool[getRandomInt(0, pool.length - 1)];
-    }
-
-    numbers.push(number);
+    text += pickDigit(digits);
   }
 
-  return numbers.join(dropSpaces ? "" : " ");
+  return text;
 }
 
 /**
@@ -629,7 +618,7 @@ function buildNumbers(count, digits, dropSpaces) {
         throw new Error("Не из чего собрать числа: все цифры исключены.");
       }
 
-      return buildNumbers(options.numberCount, numberDigits, dropSpaces);
+      return buildNumbers(options.numberCount, numberDigits);
     }
 
     if (words.length === 0 && extras.length === 0 && digits.length === 0) {
@@ -686,7 +675,7 @@ function buildNumbers(count, digits, dropSpaces) {
     id: "lorem",
     title: "Случайный текст",
     description:
-      "Текст в духе Lorem ipsum. Латиница собирается из классических слов, кириллица — из понятных русских. Формат: слова, предложения, строка заданной длины, абзацы или только числа. Можно подмешать цифры, убрать пробелы, добавить или исключить отдельные символы.",
+      "Текст в духе Lorem ipsum. Латиница собирается из классических слов, кириллица — из понятных русских. Формат: слова, предложения, строка заданной длины, абзацы или строка из заданного количества цифр. Можно подмешать цифры, убрать пробелы, добавить или исключить отдельные символы.",
     fields: [
       {
         name: "alphabet",
@@ -750,7 +739,7 @@ function buildNumbers(count, digits, dropSpaces) {
       {
         name: "numberCount",
         type: "number",
-        label: "Количество чисел",
+        label: "Цифр в строке",
         defaultValue: "10",
         min: 1,
         max: 1000,
