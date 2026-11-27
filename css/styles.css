@@ -503,6 +503,10 @@ body {
   margin-bottom: 16px;
 }
 
+.workspace-detector .fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .fields:empty {
   margin-bottom: 0;
 }
@@ -523,6 +527,22 @@ body {
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
+}
+
+.field-action {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.field-action:hover {
+  color: var(--ink);
+  border-color: #b7ad9f;
 }
 
 .field-meta {
@@ -739,6 +759,14 @@ body {
 
 .result-value:hover {
   color: var(--accent);
+}
+
+.result-value--static {
+  cursor: text;
+}
+
+.result-value--static:hover {
+  color: inherit;
 }
 
 .copy-toast {
@@ -1017,6 +1045,7 @@ body {
 .field-control-textarea:focus,
 .generate-button:focus-visible,
 .copy-button:focus-visible,
+.field-action:focus-visible,
 .nav-item:focus-visible,
 .history-clear:focus-visible,
 .history-card-remove:focus-visible,

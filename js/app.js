@@ -384,14 +384,17 @@ function renderNav() {
   navElement.innerHTML = "";
 
   const generators = helpers.filter(
-    (helper) => helper.mode !== "formatter" && helper.mode !== "comparer",
+    (helper) =>
+      helper.mode !== "formatter" && helper.mode !== "comparer" && helper.mode !== "detector",
   );
   const formatters = helpers.filter((helper) => helper.mode === "formatter");
   const comparers = helpers.filter((helper) => helper.mode === "comparer");
+  const detectors = helpers.filter((helper) => helper.mode === "detector");
 
   appendNavGroup("Генераторы", generators);
   appendNavGroup("Форматтеры", formatters, true);
   appendNavGroup("Сравнение", comparers, true);
+  appendNavGroup("Разбор", detectors, true);
 }
 
 /**
@@ -672,7 +675,7 @@ function createFieldControl(field, currentValue) {
     textarea.placeholder = field.placeholder ?? "";
     textarea.rows = field.rows ?? 16;
     textarea.spellcheck = false;
-    textarea.wrap = "off";
+    textarea.wrap = field.wrap ?? "off";
 
     if (field.selectAllOnFocus) {
       bindSelectAllOnFocus(textarea);
@@ -719,6 +722,39 @@ function createFieldControl(field, currentValue) {
 }
 
 /**
+ * Кнопка подставляет User-Agent открытой вкладки в поле.
+ * @param {HTMLSpanElement} caption
+ * @param {HTMLTextAreaElement} textarea
+ * @returns {void}
+ */
+function bindCurrentUserAgentAction(caption, textarea) {
+  caption.classList.add("field-label-row");
+  const title = document.createElement("label");
+  title.className = "field-label";
+  title.htmlFor = textarea.name;
+  title.textContent = caption.textContent;
+  textarea.id = textarea.name;
+  caption.textContent = "";
+
+  const action = document.createElement("button");
+  action.type = "button";
+  action.className = "field-action";
+  action.textContent = "Текущий браузер";
+  action.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  action.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    textarea.value = navigator.userAgent;
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
+  caption.append(title, action);
+}
+
+/**
  * Рисует поля настроек выбранного хелпера.
  * @param {import("./helpers/types.js").HelperDefinition} helper
  * @param {Record<string, string>} [currentValues]
@@ -735,11 +771,12 @@ function renderFields(helper, currentValues = {}) {
 
     const isTags = field.type === "tags";
     const isCheckbox = field.type === "checkbox";
-    const wrapper = isTags ? document.createElement("div") : document.createElement("label");
+    const usePlainWrapper = isTags || Boolean(field.fillCurrentUserAgent);
+    const wrapper = usePlainWrapper ? document.createElement("div") : document.createElement("label");
     wrapper.className = "field";
     wrapper.dataset.fieldName = field.name;
 
-    if (isTags) {
+    if (isTags || field.wide) {
       wrapper.classList.add("field-wide");
     }
 
@@ -750,6 +787,10 @@ function renderFields(helper, currentValues = {}) {
     const caption = createFieldCaption(helper, field);
     const currentValue = values[field.name] ?? field.defaultValue ?? "";
     const control = createFieldControl(field, currentValue);
+
+    if (field.fillCurrentUserAgent && control instanceof HTMLTextAreaElement) {
+      bindCurrentUserAgentAction(caption, control);
+    }
 
     if (isCheckbox) {
       wrapper.append(control, caption);
@@ -1063,12 +1104,24 @@ function renderResults(helper, result) {
     .filter((key) => !knownKeys.has(key) && result[key])
     .map((key) => ({ key, label: key }));
 
-  [...helper.resultFields, ...extraFields].forEach((field) => {
-    const value = result[field.key] ?? "";
+  const visibleFields = [...helper.resultFields, ...extraFields].filter((field) => result[field.key]);
 
-    if (!value) {
+  if (visibleFields.length === 0) {
+    if (!helper.emptyResult) {
       return;
     }
+
+    const empty = document.createElement("p");
+    empty.className = "results-empty";
+    empty.textContent = helper.emptyResult;
+    resultsElement.append(empty);
+    return;
+  }
+
+  const canCopy = helper.mode !== "detector";
+
+  visibleFields.forEach((field) => {
+    const value = result[field.key] ?? "";
 
     const row = document.createElement("div");
     row.className = "result-row";
@@ -1076,14 +1129,6 @@ function renderResults(helper, result) {
     const label = document.createElement("span");
     label.className = "result-label";
     label.textContent = field.label;
-
-    const copyButton = document.createElement("button");
-    copyButton.type = "button";
-    copyButton.className = "copy-button";
-    copyButton.textContent = "Копировать";
-    copyButton.addEventListener("click", () => {
-      void handleCopy(value, copyButton, true);
-    });
 
     const valueWrap = document.createElement("div");
     valueWrap.className = "result-value-wrap";
@@ -1100,13 +1145,30 @@ function renderResults(helper, result) {
     const valueElement = document.createElement("code");
     valueElement.className = "result-value";
     valueElement.textContent = value;
-    valueElement.title = "Копировать";
-    valueElement.addEventListener("click", () => {
-      void handleCopyFromValue(value, valueWrap);
-    });
+
+    if (canCopy) {
+      valueElement.title = "Копировать";
+      valueElement.addEventListener("click", () => {
+        void handleCopyFromValue(value, valueWrap);
+      });
+    } else {
+      valueElement.classList.add("result-value--static");
+    }
 
     valueWrap.append(valueElement);
-    row.append(label, valueWrap, copyButton);
+    row.append(label, valueWrap);
+
+    if (canCopy) {
+      const copyButton = document.createElement("button");
+      copyButton.type = "button";
+      copyButton.className = "copy-button";
+      copyButton.textContent = "Копировать";
+      copyButton.addEventListener("click", () => {
+        void handleCopy(value, copyButton, true);
+      });
+      row.append(copyButton);
+    }
+
     resultsElement.append(row);
   });
 }
@@ -1202,11 +1264,12 @@ function showHelperResult(helper) {
     const empty = document.createElement("p");
     empty.className = "results-empty";
     empty.textContent =
-      helper.mode === "formatter"
+      helper.emptyResult ??
+      (helper.mode === "formatter"
         ? "Вставьте XML слева — справа появится форматирование."
         : helper.mode === "comparer"
           ? "Вставьте тексты слева и справа — ниже появятся отличия."
-          : "Нажмите «Сгенерировать».";
+          : "Нажмите «Сгенерировать».");
     resultsElement.append(empty);
     return;
   }
@@ -1227,7 +1290,8 @@ function renderWorkspace() {
 
   const isFormatter = helper.mode === "formatter";
   const isComparer = helper.mode === "comparer";
-  const isLive = isFormatter || isComparer;
+  const isDetector = helper.mode === "detector";
+  const isLive = isFormatter || isComparer || isDetector;
 
   titleElement.textContent = helper.title;
   descriptionElement.textContent = helper.description;
@@ -1236,6 +1300,7 @@ function renderWorkspace() {
   generateButton.hidden = isLive;
   workspaceElement.classList.toggle("workspace-formatter", isFormatter);
   workspaceElement.classList.toggle("workspace-comparer", isComparer);
+  workspaceElement.classList.toggle("workspace-detector", isDetector);
   appElement.classList.toggle("app-formatter", isFormatter);
   appElement.classList.toggle("app-comparer", isComparer);
   appElement.classList.toggle("app-no-history", Boolean(helper.hideHistory));
@@ -1272,7 +1337,10 @@ document.addEventListener("selectionchange", () => {
 fieldsElement.addEventListener("input", () => {
   const helper = getHelperById(activeHelperId);
 
-  if (!helper || (helper.mode !== "formatter" && helper.mode !== "comparer")) {
+  if (
+    !helper ||
+    (helper.mode !== "formatter" && helper.mode !== "comparer" && helper.mode !== "detector")
+  ) {
     return;
   }
 

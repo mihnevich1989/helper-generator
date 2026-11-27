@@ -19,10 +19,13 @@
  * @property {string} [defaultValue]
  * @property {string} [placeholder]
  * @property {number} [rows]
+ * @property {"off" | "soft" | "hard"} [wrap]
  * @property {number} [min]
  * @property {number} [max]
  * @property {HelperFieldShowWhen} [showWhen]
  * @property {boolean} [selectAllOnFocus]
+ * @property {boolean} [wide]
+ * @property {boolean} [fillCurrentUserAgent]
  */
 
 /**
@@ -37,9 +40,10 @@
  * @property {string} id
  * @property {string} title
  * @property {string} description
- * @property {"generator" | "formatter" | "comparer"} [mode]
+ * @property {"generator" | "formatter" | "comparer" | "detector"} [mode]
  * @property {boolean} [hideHistory]
  * @property {string} [resultsTitle]
+ * @property {string} [emptyResult]
  * @property {HelperField[]} fields
  * @property {HelperResultField[]} resultFields
  * @property {(values: Record<string, string>) => Record<string, string> | Promise<Record<string, string>>} generate

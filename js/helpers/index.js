@@ -13,6 +13,7 @@
     Helpers.xmlHelper,
     Helpers.loremHelper,
     Helpers.compareHelper,
+    Helpers.userAgentHelper,
   ].filter(Boolean));
 
   /**
