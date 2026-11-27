@@ -16,6 +16,7 @@ const formElement = document.querySelector("[data-form]");
 const generateButton = document.querySelector("[data-generate]");
 const historyElement = document.querySelector("[data-history]");
 const historyClearButton = document.querySelector("[data-history-clear]");
+const historyToggleButton = document.querySelector("[data-history-toggle]");
 const workspaceElement = document.querySelector(".workspace");
 const appElement = document.querySelector(".app");
 
@@ -30,6 +31,7 @@ if (
   !generateButton ||
   !historyElement ||
   !historyClearButton ||
+  !(historyToggleButton instanceof HTMLButtonElement) ||
   !workspaceElement ||
   !appElement
 ) {
@@ -247,6 +249,50 @@ function saveCurrentResult() {
 
   historyStore.add(helper.id, helper.title, currentResult);
   renderHistory();
+}
+
+const HISTORY_EXPANDED_KEY = "helpers.historyExpanded";
+
+/**
+ * История копирования по умолчанию свёрнута.
+ * @returns {boolean}
+ */
+function isHistoryExpanded() {
+  try {
+    return window.localStorage.getItem(HISTORY_EXPANDED_KEY) === "1";
+  } catch (error) {
+    return false;
+  }
+}
+
+/**
+ * Показывает историю развёрнутой или узкой колонкой.
+ * @param {boolean} expanded
+ * @returns {void}
+ */
+function applyHistoryExpanded(expanded) {
+  appElement.classList.toggle("app-history-collapsed", !expanded);
+  historyToggleButton.setAttribute("aria-expanded", expanded ? "true" : "false");
+  historyToggleButton.textContent = expanded ? "Свернуть" : "Скопированное";
+  historyToggleButton.setAttribute(
+    "aria-label",
+    expanded ? "Свернуть скопированное" : "Развернуть скопированное",
+  );
+}
+
+/**
+ * Запоминает, развёрнута ли история копирования.
+ * @param {boolean} expanded
+ * @returns {void}
+ */
+function setHistoryExpanded(expanded) {
+  try {
+    window.localStorage.setItem(HISTORY_EXPANDED_KEY, expanded ? "1" : "0");
+  } catch (error) {
+    // Запись недоступна: состояние останется только до перезагрузки.
+  }
+
+  applyHistoryExpanded(expanded);
 }
 
 /**
@@ -1397,8 +1443,13 @@ window.addEventListener("hashchange", () => {
 
 const initialHelperId = window.location.hash.replace("#", "");
 activeHelperId = getHelperById(initialHelperId)?.id ?? helpers[0]?.id ?? "";
+applyHistoryExpanded(isHistoryExpanded());
 renderHistory();
 renderWorkspace();
+
+historyToggleButton.addEventListener("click", () => {
+  setHistoryExpanded(appElement.classList.contains("app-history-collapsed"));
+});
 
 historyClearButton.addEventListener("click", () => {
   historyStore.clear();

@@ -12,7 +12,7 @@
     <link rel="stylesheet" href="./css/styles.css" />
   </head>
   <body>
-    <div class="app">
+    <div class="app app-history-collapsed">
       <aside class="sidebar">
         <p class="brand">Helpers</p>
         <p class="brand-note">Генераторы для тестирования</p>
@@ -39,9 +39,20 @@
       <aside class="history" aria-label="Скопированные данные">
         <div class="history-header">
           <h2>Скопированное</h2>
-          <button class="history-clear" type="button" data-history-clear>Очистить</button>
+          <div class="history-header-actions">
+            <button
+              class="history-toggle"
+              type="button"
+              data-history-toggle
+              aria-expanded="false"
+              aria-controls="history-list"
+            >
+              Скопированное
+            </button>
+            <button class="history-clear" type="button" data-history-clear>Очистить</button>
+          </div>
         </div>
-        <div class="history-list" data-history></div>
+        <div class="history-list" id="history-list" data-history></div>
       </aside>
     </div>
 

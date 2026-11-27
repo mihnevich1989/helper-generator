@@ -41,6 +41,10 @@ body {
   grid-template-columns: 240px minmax(0, 1fr);
 }
 
+.app-history-collapsed:not(.app-formatter):not(.app-comparer):not(.app-no-history) {
+  grid-template-columns: 240px minmax(0, 1fr) 48px;
+}
+
 .app-formatter,
 .app-comparer {
   height: 100vh;
@@ -942,6 +946,52 @@ body {
   margin-bottom: 12px;
 }
 
+.history-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-toggle {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.history-toggle:hover {
+  color: var(--ink);
+  border-color: #b7ad9f;
+}
+
+.app-history-collapsed .history {
+  padding: 12px 6px;
+  overflow: hidden;
+}
+
+.app-history-collapsed .history-header {
+  height: 100%;
+  margin: 0;
+  justify-content: center;
+}
+
+.app-history-collapsed .history-header h2,
+.app-history-collapsed .history-clear,
+.app-history-collapsed .history-list {
+  display: none;
+}
+
+.app-history-collapsed .history-toggle {
+  min-height: 148px;
+  padding: 12px 4px;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
 .history-header h2 {
   margin: 0;
   font-size: 14px;
@@ -1048,6 +1098,7 @@ body {
 .field-action:focus-visible,
 .nav-item:focus-visible,
 .history-clear:focus-visible,
+.history-toggle:focus-visible,
 .history-card-remove:focus-visible,
 .history-row:focus-visible,
 .symbol-tag-remove:focus-visible {
@@ -1056,8 +1107,25 @@ body {
 }
 
 @media (max-width: 1200px) {
-  .app {
+  .app,
+  .app-history-collapsed:not(.app-formatter):not(.app-comparer):not(.app-no-history) {
     grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  .app-history-collapsed .history {
+    padding: 12px 16px;
+  }
+
+  .app-history-collapsed .history-header {
+    height: auto;
+    justify-content: flex-start;
+  }
+
+  .app-history-collapsed .history-toggle {
+    min-height: 0;
+    padding: 4px 8px;
+    writing-mode: horizontal-tb;
+    transform: none;
   }
 
   .history {
@@ -1069,7 +1137,8 @@ body {
 }
 
 @media (max-width: 860px) {
-  .app {
+  .app,
+  .app-history-collapsed:not(.app-formatter):not(.app-comparer):not(.app-no-history) {
     grid-template-columns: 1fr;
   }
 

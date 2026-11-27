@@ -326,7 +326,7 @@ const passportHelper = {
       name: "numberFormat",
       type: "select",
       label: "Формат личного номера",
-      defaultValue: "auto",
+      defaultValue: "modern",
       options: [
         { value: "auto", label: "Авто — по дате первой выдачи (14 лет)" },
         { value: "classic", label: "Классический — дата в номере" },
