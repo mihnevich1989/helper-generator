@@ -1426,16 +1426,46 @@ function getLocalTagName(name) {
 }
 
 /**
- * Проверяет, есть ли имя тега в фильтре.
+ * Склеивает имя в строку из букв и цифр, без регистра и разделителей.
+ * @param {string} value
+ * @returns {string}
+ */
+function compactXmlName(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+/**
+ * Делит фрагмент фильтра на слова. Пробел, `_` и `-` — границы слов.
+ * @param {string} filterName
+ * @returns {string[]}
+ */
+function splitFilterWords(filterName) {
+  return filterName
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 0);
+}
+
+/**
+ * Проверяет, что имя тега содержит фрагмент фильтра.
+ * Буквы ищутся как часть названия, несколько слов должны найтись все.
  * @param {string} tagName
  * @param {string[]} filters
  * @returns {boolean}
  */
 function tagNameMatchesFilter(tagName, filters) {
-  const fullName = tagName.toLowerCase();
-  const localName = getLocalTagName(tagName).toLowerCase();
+  /** @type {string[]} */
+  const names = [compactXmlName(tagName), compactXmlName(getLocalTagName(tagName))];
 
-  return filters.some((filterName) => filterName === fullName || filterName === localName);
+  return filters.some((filterName) => {
+    const words = splitFilterWords(filterName);
+
+    if (words.length === 0) {
+      return false;
+    }
+
+    return words.every((word) => names.some((name) => name.includes(word)));
+  });
 }
 
 /**
@@ -1683,7 +1713,7 @@ function formatXmlInput(raw, filter = "") {
     id: "xml",
     title: "XML форматтер",
     description:
-      "Вставьте XML слева — справа появится читаемый документ с переносами и отступами. В фильтре через запятую можно оставить только нужные поля. Подходят одна строка, массив строк и логи вида [xml] for request [xml].",
+      "Вставьте XML слева — справа появится читаемый документ с переносами и отступами. В фильтре достаточно части имени: буквы и слова ищутся внутри названия. Несколько слов через пробел должны найтись все, варианты через запятую — любой из них. Подходят одна строка, массив строк и логи вида [xml] for request [xml].",
     mode: "formatter",
     resultsTitle: "Отформатированный XML",
     fields: [
@@ -1692,7 +1722,7 @@ function formatXmlInput(raw, filter = "") {
         type: "text",
         label: "Фильтр полей",
         defaultValue: "",
-        placeholder: "amount, currency, status",
+        placeholder: "amo, pay stat",
       },
       {
         name: "source",
